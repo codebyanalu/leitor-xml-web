@@ -293,6 +293,65 @@ if (!real) return [];
       }];
     },
   },
+
+  // ── 5 · NFS-e NT 009: CST e cClassTrib do IBS/CBS ──────────────────────────
+  {
+    nome: 'nfse',
+    titulo: 'NFS-E NT 009 — CST e cClassTrib do IBS/CBS',
+    fonte: 'lidos do filho direto de IBSCBS/valores/trib, com o gIBSCBS de reserva',
+    casos: () => [
+      {
+        nome: '`:scope>CST` vira `CST` (descendente pega o CST do gIBSCBS)',
+        trocas: [["t(tib,':scope>CST')", "t(tib,'CST')"]],
+        espero: 'reprovar',
+      },
+      {
+        nome: '`:scope>cClassTrib` vira `cClassTrib` (descendente pega o cClassTrib do gIBSCBS)',
+        trocas: [["t(tib,':scope>cClassTrib')", "t(tib,'cClassTrib')"]],
+        espero: 'reprovar',
+      },
+      {
+        nome: 'o gIBSCBS passa na frente do trib',
+        trocas: [["t(tib,':scope>CST')||t(gib,':scope>CST')", "t(gib,':scope>CST')||t(tib,':scope>CST')"]],
+        espero: 'reprovar',
+      },
+      {
+        nome: 'o trib lido é o do ISS (primeiro da DPS), não o do IBSCBS',
+        trocas: [["ib?ib.querySelector(':scope>valores>trib'):null", "infdps.querySelector('trib')"]],
+        espero: 'reprovar',
+      },
+      {
+        nome: 'a nfseDPS deixa de devolver o cClassTrib',
+        trocas: [['IBSCBS_CST:ibCST,cClassTrib:ibCCT,', 'IBSCBS_CST:ibCST,']],
+        espero: 'reprovar',
+      },
+      {
+        nome: 'a reserva volta a apagar o cClassTrib sem condição',
+        trocas: [["if(!d.cClassTrib)d.cClassTrib=gg?", "d.cClassTrib=gg?"]],
+        espero: 'reprovar',
+      },
+      {
+        nome: 'o CompNFe volta a misturar o CST da DPS com o cClassTrib do gIBSCBS',
+        trocas: [['if(extra.cClassTrib)d.cClassTrib=extra.cClassTrib;', '']],
+        espero: 'reprovar',
+      },
+      {
+        nome: 'a reserva do cClassTrib na Nacional volta a ler em profundidade (pega o do subgrupo)',
+        trocas: [["t(gg,':scope>cClassTrib')", "t(gg,'cClassTrib')"]],
+        espero: 'reprovar',
+      },
+      {
+        nome: 'a reserva do CST na Nacional volta a ler em profundidade (pega o do subgrupo)',
+        trocas: [["t(gg,':scope>CST')", "t(gg,'CST')"]],
+        espero: 'reprovar',
+      },
+      {
+        nome: 'o cClassTrib próprio do CompNFe volta a ler em profundidade (pega o do subgrupo)',
+        trocas: [["ccl=t(ibscbs.querySelector('gIBSCBS'),':scope>cClassTrib')", "ccl=t(ibscbs.querySelector('gIBSCBS'),'cClassTrib')"]],
+        espero: 'reprovar',
+      },
+    ],
+  },
 ];
 
 // ═══════════════════════════════════════════════════════════════════════════
