@@ -3786,6 +3786,7 @@ grupo('15 · RENDER XML: o dado do arquivo no DOM (executa os renders de verdade
           + tg('enderNac', tg('xLgr', 'Rua das Flores') + tg('nro', '100') + tg('xBairro', 'Centro') + tg('cMun', '3509502') + tg('UF', 'SP') + tg('CEP', '13010000'))
           + tg('fone', '1930000000') + tg('email', 'fiscal@alfa.exemplo'))
         + tg('valores', tg('vCalcDR', '50.00') + (o.semVBC ? '' : tg('vBC', '9850.00')) + tg('pAliqAplic', '2.00') + tg('vISSQN', '197.00') + tg('vTotalRet', o.vTotalRet || '1012.25') + (o.vLiq == null ? '' : tg('vLiq', o.vLiq)))
+        + (o.ibsNFSe || '')
         + (o.semDPS ? '' : tg('DPS', '<infDPS Id="DPS1">' + tg('tpAmb', '1') + tg('dhEmi', '2026-11-03T10:15:00-03:00') + tg('verAplic', 'ERP 2.0') + tg('serie', '900') + tg('nDPS', '5' + o.num)
           + tg('dCompet', o.compet || '2026-11-03') + tg('tpEmit', '1') + tg('cLocEmi', '3509502')
           + tg('subst', tg('chSubstda', chave(o.num - 1)) + tg('cMotivo', '99') + tg('xMotivo', 'Erro no valor do contrato'))
@@ -3802,7 +3803,7 @@ grupo('15 · RENDER XML: o dado do arquivo no DOM (executa os renders de verdade
               + tg('tribFed', tg('piscofins', tg('CST', '01') + tg('vBCPisCofins', '10000.00') + tg('pAliqPis', '0.65') + tg('pAliqCofins', '3.00') + tg('vPis', '65.00') + tg('vCofins', '300.00') + tg('tpRetPisCofins', o.retPC || '1'))
                 + tg('vRetCP', '110.00') + tg('vRetIRRF', '150.00') + tg('vRetCSLL', '100.00'))
               + tg('totTrib', tg('vTotTrib', tg('vTotTribFed', '1345.00') + tg('vTotTribEst', '0.00') + tg('vTotTribMun', '200.00')))))
-          + tg('IBSCBS', tg('finNFSe', '0') + tg('cIndOp', '020101') + tg('valores', tg('trib', tg('gIBSCBS', tg('CST', '000') + tg('cClassTrib', '000001'))))) + '</infDPS>'))
+          + (o.ibs !== undefined ? o.ibs : tg('IBSCBS', tg('finNFSe', '0') + tg('cIndOp', '020101') + tg('valores', tg('trib', tg('gIBSCBS', tg('CST', '000') + tg('cClassTrib', '000001')))))) + '</infDPS>'))
         + '</infNFSe></NFSe>';
       /* ISS não retido: 10000 − 100 (desconto) − 65 − 300 − 110 − 150 − 100 = 9175,00 */
       const ler = (xml) => {
@@ -4030,23 +4031,118 @@ grupo('15 · RENDER XML: o dado do arquivo no DOM (executa os renders de verdade
 
         /* CompNFe: a discriminação inteira e a herança da DPS (só no que o leiaute não tem). */
         const DISC = Array.from({ length: 8 }, (_, i) => 'Item ' + (i + 1) + ' do contrato de manutenção mensal').join('\n');
-        const compXml = (comDps) => '<?xml version="1.0"?><CompNFe><NFe>' + tg('NumeroNFe', '9') + tg('CodigoVerificador', 'ABCD1234') + tg('DataEmissaoNFe', '2026-11-03T10:00:00')
+        const compXml = (comDps, ibsDps, ibsNFe) => '<?xml version="1.0"?><CompNFe><NFe>' + tg('NumeroNFe', '9') + tg('CodigoVerificador', 'ABCD1234') + tg('DataEmissaoNFe', '2026-11-03T10:00:00')
           + tg('CodigoServicoMunicipal', '0107') + tg('ValorNFe', '500.00') + tg('Discriminacao', X(DISC))
           + tg('Prestador', tg('CnpjCpf', PREST) + tg('RazaoSocialNome', 'ALFA SERVICOS DE EXEMPLO LTDA')) + tg('Tomador', tg('CnpjCpf', TOMA) + tg('RazaoSocialNome', 'TOMADOR DE EXEMPLO LTDA'))
+          + (ibsNFe || '')
           + (comDps ? tg('DPS', tg('infDPS', tg('tpAmb', '1') + tg('nDPS', '77')
             + tg('toma', tg('end', tg('endNac', tg('cMun', '4106902'))))
             + tg('serv', tg('cServ', tg('cTribMun', '999') + tg('xDescServ', 'descrição da DPS')))
-            + tg('valores', tg('trib', tg('tribMun', tg('tribISSQN', '1') + tg('tpRetISSQN', '2') + tg('pAliq', '3.00')))))) : '')
+            + tg('valores', tg('trib', tg('tribMun', tg('tribISSQN', '1') + tg('tpRetISSQN', '2') + tg('pAliq', '3.00')))) + (ibsDps || ''))) : '')
           + '</NFe></CompNFe>';
         let c1 = null, c2 = null;
         try { c1 = ler(compXml(false)); c2 = ler(compXml(true)); } catch (e) { c1 = { erro: e.message }; }
         ok('CompNFe gera Descricao_Completa (a discriminação inteira, com as quebras de linha)',
           c1 && c1.Formato === 'CompNFe' && c1.Descricao_Completa === DISC && DISC.length > 200 && c1.Discriminacao.length === 200 && !/\n/.test(c1.Discriminacao),
           c1 && (c1.erro || JSON.stringify(c1.Descricao_Completa).slice(0, 80)));
-        ok('CompNFe com DPS herda os campos dela, sem passar por cima do que o próprio leiaute traz',
+        ok('CompNFe com DPS herda os campos dela, sem passar por cima do que o próprio leiaute traz (menos o cClassTrib, que acompanha o CST da DPS)',
           c2 && c2.Numero_DPS === '77' && c2.Ambiente === '1' && c2.Trib_ISSQN === '1' && c2.Cod_Mun_Tomador === '4106902' && c2.tpRetISSQN === '2'
           && c2.Cod_Servico_Mun === '0107' && c2.Descricao_Completa === DISC && c1.Numero_DPS === '',
           c2 && (c2.erro || [c2.Numero_DPS, c2.Trib_ISSQN, c2.Cod_Mun_Tomador, c2.Cod_Servico_Mun].join('|')));
+
+        /* NT 009 v1.01: o CST e o cClassTrib do IBS/CBS saem do gIBSCBS e ficam em
+           IBSCBS/valores/trib, antes dele. O leiaute antigo (o caso de cima) continua valendo. */
+        {
+          const ibsNovo = (cst, cct, g) => tg('IBSCBS', tg('finNFSe', '0') + tg('cIndOp', '020101')
+            + tg('valores', tg('trib', tg('CST', cst) + tg('cClassTrib', cct) + (g || ''))));
+          const ibsAntigo = (cst, cct) => tg('IBSCBS', tg('finNFSe', '0') + tg('cIndOp', '020101')
+            + tg('valores', tg('trib', tg('gIBSCBS', tg('CST', cst) + tg('cClassTrib', cct)))));
+          const regular = tg('gIBSCBS', tg('gTribRegular', tg('CSTReg', '000') + tg('cClassTribReg', '000001')));
+          const base = { munToma: '3509502', ret: '1' };
+          const lerN = (num, o) => { try { return ler(nfseXml(Object.assign({ num }, base, o))); } catch (e) { return { erro: e.message }; } };
+          const par = (r) => r ? (r.erro || r.msg || (r.IBSCBS_CST + '/' + r.cClassTrib)) : 'nada';
+
+          const n1 = lerN(2001, { ibs: ibsNovo('000', '000001', tg('gIBSCBS', tg('cCredPres', '01'))) });
+          ok('NFS-e NT 009: CST e cClassTrib lidos de IBSCBS/valores/trib quando o gIBSCBS só traz o cCredPres',
+            n1 && n1.IBSCBS_CST === '000' && n1.cClassTrib === '000001' && n1.IBSCBS_CredPres === '01' && n1.cIndOp === '020101', par(n1));
+
+          const n2 = lerN(2002, { ibs: ibsNovo('410', '410001') });
+          ok('NFS-e NT 009: CST 410 sem gIBSCBS é lido, sem erro e sem crédito presumido',
+            n2 && n2.IBSCBS_CST === '410' && n2.cClassTrib === '410001' && n2.IBSCBS_CredPres === '', par(n2));
+
+          const n3 = lerN(2003, { ibs: ibsNovo('550', '550001', regular) });
+          ok('NFS-e NT 009: o CSTReg e o cClassTribReg do gTribRegular não tomam o lugar do CST e do cClassTrib',
+            n3 && n3.IBSCBS_CST === '550' && n3.cClassTrib === '550001', par(n3));
+
+          /* Fora da ordem do XSD (gIBSCBS antigo antes do CST): vale o filho direto do trib. */
+          const n4 = lerN(2004, { ibs: tg('IBSCBS', tg('cIndOp', '020101') + tg('valores', tg('trib',
+            tg('gIBSCBS', tg('CST', '000') + tg('cClassTrib', '000001')) + tg('CST', '200') + tg('cClassTrib', '200034')))) });
+          ok('NFS-e NT 009: o CST e o cClassTrib do trib valem mais que os do gIBSCBS, pela posição e não pela ordem',
+            n4 && n4.IBSCBS_CST === '200' && n4.cClassTrib === '200034', par(n4));
+
+          const n5 = lerN(2005, { ibs: '' });
+          ok('NFS-e sem IBSCBS: CST e cClassTrib vazios, com as colunas presentes; o CST do PIS/COFINS não vira CST do IBS/CBS',
+            n5 && !n5.erro && n5.IBSCBS_CST === '' && n5.cClassTrib === '' && 'IBSCBS_CST' in n5 && 'cClassTrib' in n5 && n5.PISCOFINS_CST === '01', par(n5));
+
+          /* O IBSCBS da infNFSe (cálculo) não tem CST nem cClassTrib; os da DPS não podem se perder. */
+          const ibsNFSe = tg('IBSCBS', tg('valores', tg('vBC', '9850.00') + tg('uf', tg('pIBSUF', '0.10')) + tg('fed', tg('pCBS', '0.90')))
+            + tg('totCIBS', tg('gCBS', tg('vCBS', '88.65'))));
+          const n6 = lerN(2006, { ibs: ibsNovo('000', '000001'), ibsNFSe });
+          ok('NFS-e NT 009 com IBSCBS na infNFSe e sem gIBSCBS na DPS: o cClassTrib da DPS fica, e os valores vêm da infNFSe',
+            n6 && n6.IBSCBS_CST === '000' && n6.cClassTrib === '000001' && n6.IBS_vBC === '9850.00' && n6.CBS_pCBS === '0.90' && n6.CBS_vCBS === '88.65', par(n6) + ' ' + (n6 && n6.CBS_vCBS));
+
+          /* Lote misturado, nas duas ordens: uma nota não herda nada da anterior. */
+          const lote = (ordem) => ordem.map((k, i) => lerN(2100 + i, { ibs: k === 'a' ? ibsAntigo('000', '000001') : ibsNovo('410', '410001') }));
+          const la = lote(['a', 'n']), lb = lote(['n', 'a']);
+          ok('NFS-e: lote com leiaute antigo e NT 009, nas duas ordens, lê cada nota com o seu CST e cClassTrib',
+            [la[0], lb[1]].every((r) => r && r.IBSCBS_CST === '000' && r.cClassTrib === '000001')
+            && [la[1], lb[0]].every((r) => r && r.IBSCBS_CST === '410' && r.cClassTrib === '410001'), la.concat(lb).map(par).join(' | '));
+
+          let c3 = null, c4 = null;
+          try {
+            c3 = ler(compXml(true, ibsNovo('200', '200034', regular)));
+            c4 = ler(compXml(true, ibsAntigo('000', '000001')));
+          } catch (e) { c3 = { erro: e.message }; }
+          ok('CompNFe com DPS na NT 009: CST e cClassTrib vêm do trib da DPS, não do gTribRegular; o leiaute antigo continua',
+            c3 && c3.IBSCBS_CST === '200' && c3.cClassTrib === '200034' && c4 && c4.IBSCBS_CST === '000' && c4.cClassTrib === '000001', par(c3) + ' | ' + par(c4));
+          /* trib com CST e cClassTrib e um gIBSCBS antigo dentro: o par sai inteiro de uma fonte só. */
+          let c5 = null;
+          try { c5 = ler(compXml(true, ibsNovo('200', '200034', tg('gIBSCBS', tg('CST', '000') + tg('cClassTrib', '000001'))))); } catch (e) { c5 = { erro: e.message }; }
+          ok('CompNFe com DPS: CST e cClassTrib saem da mesma fonte, mesmo com um gIBSCBS antigo dentro do trib (nunca 200/000001)',
+            c5 && c5.IBSCBS_CST === '200' && c5.cClassTrib === '200034', par(c5));
+
+          /* CST ou cClassTrib dentro de um subgrupo do gIBSCBS não é o da nota: as reservas
+             leem só o filho direto, e o campo fica vazio em vez de trazer um código alheio. */
+          const ajuste = tg('gIBSCBSAjuste', tg('vIBS', '1.00') + tg('vCBS', '2.00') + tg('CST', '999') + tg('cClassTrib', '999999'));
+          const ibsA = tg('IBSCBS', tg('finNFSe', '0') + tg('cIndOp', '020101') + tg('valores', tg('trib', tg('gIBSCBS', tg('cCredPres', '01') + ajuste))));
+          const ibsB = tg('IBSCBS', tg('finNFSe', '0') + tg('cIndOp', '020101') + tg('valores', tg('trib', tg('cClassTrib', '200034') + tg('gIBSCBS', ajuste))));
+          const a1 = lerN(3001, { ibs: ibsA });
+          ok('NFS-e: CST e cClassTrib só num subgrupo do gIBSCBS saem vazios (nunca 999/999999)',
+            a1 && !a1.erro && a1.IBSCBS_CST === '' && a1.cClassTrib === '' && a1.IBSCBS_CredPres === '01', par(a1));
+          const b1 = lerN(3002, { ibs: ibsB });
+          ok('NFS-e: cClassTrib no trib e CST só num subgrupo: o cClassTrib fica e o CST sai vazio',
+            b1 && !b1.erro && b1.IBSCBS_CST === '' && b1.cClassTrib === '200034', par(b1));
+          let e1 = null;
+          try { e1 = ler(compXml(true, ibsA)); } catch (e) { e1 = { erro: e.message }; }
+          ok('CompNFe com DPS: CST e cClassTrib só num subgrupo do gIBSCBS saem vazios',
+            e1 && !e1.erro && e1.IBSCBS_CST === '' && e1.cClassTrib === '', par(e1));
+          const lt = (ordem) => ordem.map((k, i) => lerN(3100 + i, { ibs: k === 'A' ? ibsA : ibsNovo('410', '410001') }));
+          const h1 = lt(['A', 'n']), h2 = lt(['n', 'A']);
+          ok('NFS-e: lote com subgrupo e NT 009, nas duas ordens: as NT 009 certas, as do subgrupo vazias, sem vazamento',
+            [h1[1], h2[0]].every((r) => r && r.IBSCBS_CST === '410' && r.cClassTrib === '410001')
+            && [h1[0], h2[1]].every((r) => r && !r.erro && r.IBSCBS_CST === '' && r.cClassTrib === ''), h1.concat(h2).map(par).join(' | '));
+          /* CompNFe sem DPS: o cClassTrib próprio, filho direto do gIBSCBS, continua lido.
+             Num nível mais fundo ele sai vazio: o leiaute municipal não foi conferido;
+             aqui o vazio é uma escolha, não fato do leiaute. */
+          const ibsProprio = (g) => tg('IBSCBS', tg('valores', tg('vBC', '500.00') + tg('gIBSCBS', g)));
+          let s1 = null, s2 = null;
+          try {
+            s1 = ler(compXml(false, '', ibsProprio(tg('cClassTrib', '000001'))));
+            s2 = ler(compXml(false, '', ibsProprio(tg('gIBSCBSAjuste', tg('cClassTrib', '999999')))));
+          } catch (e) { s1 = { erro: e.message }; }
+          ok('CompNFe sem DPS: o cClassTrib filho direto do gIBSCBS é lido; num subgrupo sai vazio',
+            s1 && !s1.erro && s1.cClassTrib === '000001' && s1.IBS_vBC === '500.00' && s2 && !s2.erro && s2.cClassTrib === '', par(s1) + ' | ' + par(s2));
+        }
 
         /* formatoBr: o mesmo conjunto de textos da regex antiga, em tempo linear. */
         {

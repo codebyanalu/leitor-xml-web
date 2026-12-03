@@ -2085,6 +2085,12 @@ function nfseDPS(infdps){
   const pr=infdps.querySelector('prest'),rt=pr?pr.querySelector('regTrib'):null;
   const toma=nfseParte(infdps.querySelector('toma')),it=nfseParte(infdps.querySelector('interm'));
   const ib=infdps.querySelector('IBSCBS'),gib=ib?ib.querySelector('gIBSCBS'):null;
+  /* CST e cClassTrib do IBS/CBS: na NT 009 v1.01 ficam em IBSCBS/valores/trib, antes do
+     gIBSCBS; no leiaute antigo, dentro dele. Só filho direto: o CSTReg/cClassTribReg do
+     gTribRegular e o CST de outro grupo não valem. A reserva no gIBSCBS existe aqui e na
+     extrairNFSeNacional de propósito: no leiaute antigo uma cobre a outra; não apagar as duas. */
+  const tib=ib?ib.querySelector(':scope>valores>trib'):null;
+  const ibCST=t(tib,':scope>CST')||t(gib,':scope>CST'),ibCCT=t(tib,':scope>cClassTrib')||t(gib,':scope>cClassTrib');
   Object.assign(o,{
     Numero_DPS:t(infdps,'nDPS'),Tipo_Emitente:t(infdps,'tpEmit'),Ambiente:t(infdps,'tpAmb'),Cod_Local_Emissao:t(infdps,'cLocEmi'),
     Chave_Substituida:t(sub,'chSubstda').replace(/\s+/g,''),Motivo_Substituicao:t(sub,'cMotivo'),Desc_Motivo_Substituicao:t(sub,'xMotivo'),
@@ -2099,7 +2105,7 @@ function nfseDPS(infdps){
     Beneficio_Municipal:[t(bm,'nBM')?'nº '+t(bm,'nBM'):'',t(bm,'vRedBCBM')?'redução da base '+t(bm,'vRedBCBM'):'',t(bm,'pRedBCBM')?'redução da base '+t(bm,'pRedBCBM')+'%':''].filter(Boolean).join(' · '),
     Regime_Especial:t(rt,'regEspTrib'),Apuracao_SN:t(rt,'regApTribSN'),
     PISCOFINS_CST:t(pf,'CST'),Aliq_PIS:t(pf,'pAliqPis'),Aliq_COFINS:t(pf,'pAliqCofins'),Ret_PISCOFINS:t(pf,'tpRetPisCofins'),
-    IBSCBS_CST:t(gib,'CST'),cIndOp:t(ib,'cIndOp'),IBSCBS_CredPres:t(gib,'cCredPres'),
+    IBSCBS_CST:ibCST,cClassTrib:ibCCT,cIndOp:t(ib,'cIndOp'),IBSCBS_CredPres:t(gib,'cCredPres'),
     vTotTrib_Fed:t(vtt,'vTotTribFed'),vTotTrib_Est:t(vtt,'vTotTribEst'),vTotTrib_Mun:t(vtt,'vTotTribMun'),
     pTotTrib_Fed:t(ptt,'pTotTribFed'),pTotTrib_Est:t(ptt,'pTotTribEst'),pTotTrib_Mun:t(ptt,'pTotTribMun'),
     Endereco_Tomador:toma.end,Cod_Mun_Tomador:toma.cMun,Fone_Tomador:toma.fone,
@@ -2190,8 +2196,10 @@ function extrairNFSeNacional(root,nome){
     const tot=ibscbs.querySelector('totCIBS');
     if(tot){d.IBS_vIBSUF=t(tot.querySelector('gIBSUFTot'),'vIBSUF')||t(tot,'vIBSUF');d.IBS_vIBSMun=t(tot.querySelector('gIBSMunTot'),'vIBSMun')||t(tot,'vIBSMun');d.CBS_vCBS=t(tot.querySelector('gCBS'),'vCBS')||t(tot,'vCBS');}
     let gg=ibscbs.querySelector('gIBSCBS');if(!gg&&infdps){const id=infdps.querySelector('IBSCBS');gg=id?id.querySelector('gIBSCBS'):null;}
-    d.cClassTrib=gg?t(gg,'cClassTrib'):'';
-    if(!d.IBSCBS_CST&&gg)d.IBSCBS_CST=t(gg,'CST');
+    /* Reserva: a fonte é a nfseDPS; aqui só se ela não achou. Só filho direto do gIBSCBS:
+       CST ou cClassTrib de um subgrupo dele não é o da nota. */
+    if(!d.cClassTrib)d.cClassTrib=gg?t(gg,':scope>cClassTrib'):'';
+    if(!d.IBSCBS_CST&&gg)d.IBSCBS_CST=t(gg,':scope>CST');
     d.IBSCBS_Reducao=t(ibscbs,'pRedutor')||t(ibscbs,'pRedAliqUF')||'';
     if(!d.IBSCBS_CredPres)d.IBSCBS_CredPres=t(ibscbs,'vCredPresIBS')||t(ibscbs,'cCredPres')||'';
   }
@@ -2211,7 +2219,7 @@ function extrairCompNFe(root,nome){
   let ibs_vbc='',ibs_uf='',ibs_vuf='',ibs_mun='',ibs_vmun='',cbs_p='',cbs_v='',ccl='';
   if(ibscbs){
     const vi=ibscbs.querySelector('valores');
-    if(vi){ibs_vbc=t(vi,'vBC');ibs_uf=t(ibscbs.querySelector('uf'),'pIBSUF');ibs_mun=t(ibscbs.querySelector('mun'),'pIBSMun');cbs_p=t(ibscbs.querySelector('fed'),'pCBS');ccl=t(ibscbs.querySelector('gIBSCBS'),'cClassTrib');}
+    if(vi){ibs_vbc=t(vi,'vBC');ibs_uf=t(ibscbs.querySelector('uf'),'pIBSUF');ibs_mun=t(ibscbs.querySelector('mun'),'pIBSMun');cbs_p=t(ibscbs.querySelector('fed'),'pCBS');ccl=t(ibscbs.querySelector('gIBSCBS'),':scope>cClassTrib');}
     const tot=ibscbs.querySelector('totCIBS');
     if(tot){ibs_vuf=t(tot.querySelector('gIBSUFTot'),'vIBSUF');ibs_vmun=t(tot.querySelector('gIBSMunTot'),'vIBSMun');cbs_v=t(tot.querySelector('gCBS'),'vCBS');}
   }
@@ -2242,9 +2250,11 @@ function extrairCompNFe(root,nome){
        em 200 para não mudar a planilha de quem já a usa. */
     Descricao_Completa:t(nfe,'Discriminacao')
   };
-  /* O CompNFe que traz a DPS dentro ganha os campos dela no que o próprio leiaute não tem. */
+  /* O CompNFe que traz a DPS dentro ganha os campos dela no que o próprio leiaute não tem, exceto o cClassTrib (abaixo). */
   const extra=nfseDPS(idps);
   for(const k of Object.keys(extra))if(!d[k]&&extra[k])d[k]=extra[k];
+  /* CST e cClassTrib saem da mesma fonte: com a DPS, o cClassTrib dela vale mais que o do gIBSCBS. */
+  if(extra.cClassTrib)d.cClassTrib=extra.cClassTrib;
   return{ok:true,notas:[nfseCompleta(d)],msg:`NFS-e CompNFe: ${(d.Nome_Prestador||d.CNPJ_Prestador||'?').slice(0,40)}`};
 }
 
